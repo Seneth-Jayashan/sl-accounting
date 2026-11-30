@@ -6,6 +6,8 @@ import {
     Hash,
     Send,
     Paperclip,
+    Mic,
+    Square,
     ShieldCheck,
     X,
     FileText,
@@ -109,6 +111,36 @@ export default function AdminCommunity() {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [filePreview, setFilePreview] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
+    const [isRecording, setIsRecording] = useState(false);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const audioChunksRef = useRef<Blob[]>([]);
+
+    const toggleRecording = async () => {
+        if (isRecording && mediaRecorderRef.current) {
+            mediaRecorderRef.current.stop();
+            setIsRecording(false);
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const recorder = new MediaRecorder(stream);
+            audioChunksRef.current = [];
+            recorder.ondataavailable = (e) => {
+                if (e.data.size > 0) audioChunksRef.current.push(e.data);
+            };
+            recorder.onstop = () => {
+                stream.getTracks().forEach((t) => t.stop());
+                const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+                const voiceFile = new File([blob], `voice-${Date.now()}.webm`, { type: "audio/webm" });
+                setSelectedFile(voiceFile);
+            };
+            mediaRecorderRef.current = recorder;
+            recorder.start();
+            setIsRecording(true);
+        } catch {
+            alert("Microphone access denied or unavailable.");
+        }
+    };
     const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
     // Refs
@@ -571,6 +603,12 @@ export default function AdminCommunity() {
                                                                                 className="max-w-[220px] sm:max-w-[260px] max-h-[220px] object-cover hover:opacity-95 transition-opacity bg-black/5"
                                                                             />
                                                                         </a>
+                                                                    ) : (att.fileType as string) === "audio" ? (
+                                                                        <audio
+                                                                            controls
+                                                                            src={att.url.startsWith("http") ? att.url : BASE_API_URL + att.url}
+                                                                            className="max-w-[220px] h-9"
+                                                                        />
                                                                     ) : (
                                                                         <a
                                                                             href={att.url}
@@ -697,6 +735,19 @@ export default function AdminCommunity() {
                                 >
                                     <Paperclip className="w-5 h-5" />
                                 </label>
+
+                                <button
+                                    type="button"
+                                    onClick={toggleRecording}
+                                    title={isRecording ? "Stop recording" : "Record voice message"}
+                                    className={`p-2.5 border rounded-xl transition-colors shrink-0 ${
+                                        isRecording
+                                            ? "bg-red-500 border-red-500 text-white animate-pulse"
+                                            : "bg-slate-50 border-slate-200/70 text-slate-500 hover:text-brand-cerulean hover:border-brand-cerulean/40"
+                                    }`}
+                                >
+                                    {isRecording ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                                </button>
 
                                 <input
                                     type="text"

@@ -108,6 +108,7 @@ const buildClassFormData = (data: UpdateClassPayload): FormData => {
   // Text Fields
 if (data.name) formData.append("name", data.name);
   if (data.description) formData.append("description", data.description);
+  if (data.promoVideoUrl !== undefined) formData.append("promoVideoUrl", data.promoVideoUrl || "");
   if (data.price !== undefined) formData.append("price", String(data.price));
   if (data.batch) formData.append("batch", data.batch);
   if (data.firstSessionDate) formData.append("firstSessionDate", data.firstSessionDate);
