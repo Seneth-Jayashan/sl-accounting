@@ -65,8 +65,8 @@ fun ModernHeroBanner(
 @Composable
 fun StatusPill(
     text: String,
-    bgColor: Color,
-    textColor: Color,
+    bgColor: Color = CeruleanBlue.copy(alpha = 0.12f),
+    textColor: Color = CeruleanBlue,
     icon: ImageVector? = null
 ) {
     Surface(

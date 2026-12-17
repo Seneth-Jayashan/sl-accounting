@@ -9,6 +9,7 @@ data class UserDto(
     val firstName: String = "",
     val lastName: String = "",
     val email: String = "",
+    val phoneNumber: String = "",
     val role: String = "student"
 ) {
     val fullName: String get() = "$firstName $lastName".trim().ifEmpty { email }
