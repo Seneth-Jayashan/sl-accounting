@@ -16,6 +16,7 @@ import startPaymentReminderCron from './jobs/PaymentReminderCron.js';
 
 dotenv.config();
 import apiRouter from './Router.js';
+import { createAppVersionRouter } from './routes/appVersionRoutes.js';
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -62,6 +63,11 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
+
+// Unthrottled app-version manifest & release artifacts for Android & Desktop auto-updaters
+const appVersionRouter = createAppVersionRouter();
+app.use('/api', appVersionRouter);
+app.use('/', appVersionRouter);
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes

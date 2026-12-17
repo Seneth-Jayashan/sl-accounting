@@ -1,0 +1,27 @@
+{
+  "student": {
+    "versionCode": 100,
+    "versionName": "1.0.0",
+    "forceUpdate": false,
+    "releaseNotes": "Initial native Student Android release."
+  },
+  "admin": {
+    "versionCode": 100,
+    "versionName": "1.0.0",
+    "forceUpdate": false,
+    "releaseNotes": "Initial native Admin Android release."
+  },
+  "student-desktop": {
+    "versionCode": 100,
+    "versionName": "1.0.0",
+    "forceUpdate": false,
+    "releaseNotes": "Initial native Student Desktop release (Windows, macOS, Linux)."
+  },
+  "admin-desktop": {
+    "versionCode": 100,
+    "versionName": "1.0.0",
+    "forceUpdate": false,
+    "releaseNotes": "Initial native Admin Desktop release (Windows, macOS, Linux)."
+  }
+}
+

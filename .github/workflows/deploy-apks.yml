@@ -1,0 +1,140 @@
+name: Deploy Native Android APKs to VPS
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'apps/android/**'
+      - 'versions/release-versions.json'
+      - '.github/workflows/deploy-apks.yml'
+  workflow_dispatch:
+    inputs:
+      force_update_override:
+        description: 'Override forceUpdate for all APKs (true/false/empty for config)'
+        required: false
+        default: ''
+
+jobs:
+  build-and-deploy-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Restore Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/android/release.keystore
+
+      - name: Read Version Metadata
+        id: versions
+        run: |
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("versions/release-versions.json", "utf8"));
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `student_code=${cfg.student.versionCode}\n`);
+            fs.appendFileSync(out, `student_name=${cfg.student.versionName}\n`);
+            fs.appendFileSync(out, `admin_code=${cfg.admin.versionCode}\n`);
+            fs.appendFileSync(out, `admin_name=${cfg.admin.versionName}\n`);
+          '
+
+      - name: Build Student & Admin Release APKs
+        working-directory: apps/android
+        env:
+          SLA_API_BASE_URL: ${{ vars.SLA_API_BASE_URL || 'https://kalumwaduge.com/api/v1/' }}
+          SLA_ROOT_URL: ${{ vars.SLA_ROOT_URL || 'https://kalumwaduge.com/' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STUDENT_VERSION_CODE: ${{ steps.versions.outputs.student_code }}
+          STUDENT_VERSION_NAME: ${{ steps.versions.outputs.student_name }}
+          ADMIN_VERSION_CODE: ${{ steps.versions.outputs.admin_code }}
+          ADMIN_VERSION_NAME: ${{ steps.versions.outputs.admin_name }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :student-app:assembleRelease :admin-app:assembleRelease --no-daemon
+
+      - name: Prepare Release Artifacts & Manifest
+        env:
+          FORCE_OVERRIDE: ${{ github.event.inputs.force_update_override }}
+          BASE_HOST: ${{ vars.SLA_ROOT_URL || 'https://kalumwaduge.com' }}
+        run: |
+          mkdir -p release-staging
+          cp apps/android/student-app/build/outputs/apk/release/student-app-release.apk release-staging/sla-student.apk
+          cp apps/android/admin-app/build/outputs/apk/release/admin-app-release.apk release-staging/sla-admin.apk
+
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const cfg = JSON.parse(fs.readFileSync("versions/release-versions.json", "utf8"));
+            const base = (process.env.BASE_HOST || "https://kalumwaduge.com").replace(/\/+$/, "");
+            const override = process.env.FORCE_OVERRIDE;
+            const sha = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+
+            const buildEntry = (key, filename) => {
+              const item = cfg[key];
+              const force = override === "true" ? true : override === "false" ? false : Boolean(item.forceUpdate);
+              const url = `${base}/api/releases/${filename}?v=${item.versionCode}`;
+              return {
+                latestVersionCode: item.versionCode,
+                latestVersionName: item.versionName,
+                forceUpdate: force,
+                releaseNotes: item.releaseNotes || "",
+                apkUrl: url,
+                downloadUrl: url,
+                sha256: sha(`release-staging/${filename}`)
+              };
+            };
+
+            const manifest = {
+              student: buildEntry("student", "sla-student.apk"),
+              admin: buildEntry("admin", "sla-admin.apk")
+            };
+            fs.writeFileSync("release-staging/android-manifest.json", JSON.stringify(manifest, null, 2));
+          '
+
+      - name: Atomic Upload to VPS
+        env:
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y sshpass
+          RELEASES_DIR="/var/www/sl-accounting/apps/api/uploads/releases"
+          sshpass -e ssh -o StrictHostKeyChecking=no "$VPS_USER@$VPS_HOST" "mkdir -p $RELEASES_DIR/.staging"
+          sshpass -e scp -o StrictHostKeyChecking=no release-staging/* "$VPS_USER@$VPS_HOST:$RELEASES_DIR/.staging/"
+          sshpass -e ssh -o StrictHostKeyChecking=no "$VPS_USER@$VPS_HOST" "
+            set -e
+            cd $RELEASES_DIR
+            node -e '
+              const fs = require(\"fs\");
+              let existing = {};
+              if (fs.existsSync(\"app-versions.json\")) {
+                try { existing = JSON.parse(fs.readFileSync(\"app-versions.json\", \"utf8\")); } catch {}
+              }
+              const incoming = JSON.parse(fs.readFileSync(\".staging/android-manifest.json\", \"utf8\"));
+              const merged = { ...existing, ...incoming };
+              fs.writeFileSync(\".staging/app-versions.json\", JSON.stringify(merged, null, 2));
+            '
+            mv -f .staging/sla-student.apk ./sla-student.apk
+            mv -f .staging/sla-admin.apk ./sla-admin.apk
+            mv -f .staging/app-versions.json ./app-versions.json
+            rm -f .staging/android-manifest.json
+          "
+

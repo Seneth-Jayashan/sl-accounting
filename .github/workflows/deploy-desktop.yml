@@ -1,0 +1,173 @@
+name: Deploy Native Desktop Apps to VPS
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'apps/desktop/**'
+      - 'versions/release-versions.json'
+      - '.github/workflows/deploy-desktop.yml'
+  workflow_dispatch:
+    inputs:
+      force_update_override:
+        description: 'Override forceUpdate for desktop installers (true/false/empty for config)'
+        required: false
+        default: ''
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            task: packageDeb
+            ext: deb
+          - os: windows-latest
+            platform: windows
+            task: packageMsi
+            ext: msi
+          - os: macos-latest
+            platform: macos
+            task: packageDmg
+            ext: dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Read Desktop Version
+        id: ver
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("versions/release-versions.json", "utf8"));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `s_ver=${cfg["student-desktop"].versionName}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `s_code=${cfg["student-desktop"].versionCode}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `a_ver=${cfg["admin-desktop"].versionName}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `a_code=${cfg["admin-desktop"].versionCode}\n`);
+          '
+
+      - name: Build Student & Admin Desktop Installers
+        working-directory: apps/desktop
+        env:
+          STUDENT_DESKTOP_VERSION: ${{ steps.ver.outputs.s_ver }}
+          STUDENT_DESKTOP_VERSION_CODE: ${{ steps.ver.outputs.s_code }}
+          ADMIN_DESKTOP_VERSION: ${{ steps.ver.outputs.a_ver }}
+          ADMIN_DESKTOP_VERSION_CODE: ${{ steps.ver.outputs.a_code }}
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :student-desktop:${{ matrix.task }} :admin-desktop:${{ matrix.task }} --no-daemon
+
+      - name: Collect Installers
+        shell: bash
+        run: |
+          mkdir -p dist-out
+          find apps/desktop/student-desktop/build/compose/binaries -name "*.${{ matrix.ext }}" -exec cp {} "dist-out/sla-student-${{ matrix.platform }}.${{ matrix.ext }}" \;
+          find apps/desktop/admin-desktop/build/compose/binaries -name "*.${{ matrix.ext }}" -exec cp {} "dist-out/sla-admin-${{ matrix.platform }}.${{ matrix.ext }}" \;
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: dist-out/*
+
+  publish-to-vps:
+    needs: build-desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-desktop
+          merge-multiple: true
+
+      - name: Build Desktop Version Manifest
+        env:
+          FORCE_OVERRIDE: ${{ github.event.inputs.force_update_override }}
+          BASE_HOST: ${{ vars.SLA_ROOT_URL || 'https://kalumwaduge.com' }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const cfg = JSON.parse(fs.readFileSync("versions/release-versions.json", "utf8"));
+            const base = (process.env.BASE_HOST || "https://kalumwaduge.com").replace(/\/+$/, "");
+            const override = process.env.FORCE_OVERRIDE;
+            const sha = (f) => fs.existsSync(`all-desktop/${f}`) ? crypto.createHash("sha256").update(fs.readFileSync(`all-desktop/${f}`)).digest("hex") : null;
+
+            const buildDesktop = (key, prefix) => {
+              const item = cfg[key];
+              const force = override === "true" ? true : override === "false" ? false : Boolean(item.forceUpdate);
+              return {
+                latestVersionCode: item.versionCode,
+                latestVersionName: item.versionName,
+                forceUpdate: force,
+                releaseNotes: item.releaseNotes || "",
+                platforms: {
+                  windows: {
+                    downloadUrl: `${base}/api/releases/${prefix}-windows.msi?v=${item.versionCode}`,
+                    sha256: sha(`${prefix}-windows.msi`)
+                  },
+                  macos: {
+                    downloadUrl: `${base}/api/releases/${prefix}-macos.dmg?v=${item.versionCode}`,
+                    sha256: sha(`${prefix}-macos.dmg`)
+                  },
+                  linux: {
+                    downloadUrl: `${base}/api/releases/${prefix}-linux.deb?v=${item.versionCode}`,
+                    sha256: sha(`${prefix}-linux.deb`)
+                  }
+                }
+              };
+            };
+
+            const manifest = {
+              "student-desktop": buildDesktop("student-desktop", "sla-student"),
+              "admin-desktop": buildDesktop("admin-desktop", "sla-admin")
+            };
+            fs.writeFileSync("all-desktop/desktop-manifest.json", JSON.stringify(manifest, null, 2));
+          '
+
+      - name: Atomic Upload to VPS
+        env:
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y sshpass
+          RELEASES_DIR="/var/www/sl-accounting/apps/api/uploads/releases"
+          sshpass -e ssh -o StrictHostKeyChecking=no "$VPS_USER@$VPS_HOST" "mkdir -p $RELEASES_DIR/.staging"
+          sshpass -e scp -o StrictHostKeyChecking=no all-desktop/* "$VPS_USER@$VPS_HOST:$RELEASES_DIR/.staging/"
+          sshpass -e ssh -o StrictHostKeyChecking=no "$VPS_USER@$VPS_HOST" "
+            set -e
+            cd $RELEASES_DIR
+            node -e '
+              const fs = require(\"fs\");
+              let existing = {};
+              if (fs.existsSync(\"app-versions.json\")) {
+                try { existing = JSON.parse(fs.readFileSync(\"app-versions.json\", \"utf8\")); } catch {}
+              }
+              const incoming = JSON.parse(fs.readFileSync(\".staging/desktop-manifest.json\", \"utf8\"));
+              const merged = { ...existing, ...incoming };
+              fs.writeFileSync(\".staging/app-versions.json\", JSON.stringify(merged, null, 2));
+            '
+            for f in sla-student-windows.msi sla-student-macos.dmg sla-student-linux.deb sla-admin-windows.msi sla-admin-macos.dmg sla-admin-linux.deb; do
+              if [ -f \".staging/\$f\" ]; then mv -f \".staging/\$f\" \"./\$f\"; fi
+            done
+            mv -f .staging/app-versions.json ./app-versions.json
+            rm -f .staging/desktop-manifest.json
+          "
+
