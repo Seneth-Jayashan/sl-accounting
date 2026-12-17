@@ -40,6 +40,8 @@ jobs:
       - name: Restore Keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           node -e '
             const fs = require("fs");
@@ -55,6 +57,7 @@ jobs:
             }
             fs.writeFileSync("apps/android/release.keystore", buf);
           '
+          keytool -list -keystore apps/android/release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
 
       - name: Read Version Metadata
         id: versions
