@@ -404,7 +404,7 @@ export default function AdminSubmissionReview() {
                           const studentSelected =
                             studentAns?.selectedOptions?.includes(optIdx);
                           const isActuallyCorrect = opt.isCorrect;
-                          const optionLetter = String.fromCharCode(65 + optIdx);
+                          const optionLetter = String(optIdx + 1);
 
                           let containerStyle =
                             "border-slate-200/80 bg-slate-50/70 text-slate-600";

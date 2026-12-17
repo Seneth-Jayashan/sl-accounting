@@ -1,4 +1,5 @@
 import express from "express";
+import multer from "multer";
 import {
     createQuiz,
     getAllQuizzes,
@@ -8,7 +9,8 @@ import {
     togglePublish,
     toggleActive,
     getQuizzesByClass,
-    getPublicQuizzes
+    getPublicQuizzes,
+    importQuizFromWord
 } from "../controllers/QuizController.js";
 
 
@@ -21,6 +23,10 @@ import {
 import {validate} from "../middlewares/ValidateMiddleware.js";
 
 const router = express.Router();
+const wordUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 // ==========================================
 // ADMIN / TEACHER ROUTES (Management)
@@ -33,6 +39,15 @@ router.post(
     restrictTo("admin", "teacher"),
     validate(createQuizSchema),
     createQuiz
+);
+
+// Import Quiz from Word (.docx) as Draft
+router.post(
+    "/import-word",
+    protect,
+    restrictTo("admin", "teacher"),
+    wordUpload.single("file"),
+    importQuizFromWord
 );
 
 // Get all quizzes (Management view)

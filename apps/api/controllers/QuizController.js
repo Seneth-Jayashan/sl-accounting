@@ -1,4 +1,5 @@
 import Quiz from "../models/Quiz.js";
+import { parseDocxQuiz } from "../utils/docxQuizParser.js";
 
 
 export const createQuiz = async (req, res) => {
@@ -180,6 +181,48 @@ export const getQuizzesByClass = async (req, res) => {
     }
 };
 
+export const importQuizFromWord = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: "Please upload a .docx Word file." });
+        }
+
+        const questions = parseDocxQuiz(req.file.buffer);
+        if (!questions || questions.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No valid questions found in the Word file. Use numbered questions and options (1. 2. 3. 4.) with 'Answer: 1'."
+            });
+        }
+
+        const rawTitle = req.body?.title?.trim() || req.file.originalname.replace(/\.docx$/i, "");
+        let classIds = [];
+        if (req.body?.class) {
+            try {
+                classIds = typeof req.body.class === "string" ? JSON.parse(req.body.class) : req.body.class;
+            } catch {
+                classIds = Array.isArray(req.body.class) ? req.body.class : [req.body.class];
+            }
+        }
+
+        const newQuiz = new Quiz({
+            title: rawTitle,
+            description: req.body?.description || "Imported from Word document",
+            class: Array.isArray(classIds) ? classIds : [],
+            questions,
+            quizType: req.body?.quizType || "live",
+            duration: Number(req.body?.duration) || 30,
+            isPublished: false, // Always saved as draft
+            isPublic: req.body?.isPublic === "true" || req.body?.isPublic === true,
+        });
+
+        const savedQuiz = await newQuiz.save();
+        res.status(201).json({ success: true, data: savedQuiz });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 export const getPublicQuizzes = async (req, res) => {
     try {
         const quizzes = await Quiz.find({
@@ -193,6 +236,48 @@ export const getPublicQuizzes = async (req, res) => {
             .sort({ createdAt: -1 });
 
         res.status(200).json({ success: true, data: quizzes });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+export const importQuizFromWord = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: "Please upload a .docx Word file." });
+        }
+
+        const questions = parseDocxQuiz(req.file.buffer);
+        if (!questions || questions.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No valid questions found in the Word file. Use numbered questions and options (1. 2. 3. 4.) with 'Answer: 1'."
+            });
+        }
+
+        const rawTitle = req.body?.title?.trim() || req.file.originalname.replace(/\.docx$/i, "");
+        let classIds = [];
+        if (req.body?.class) {
+            try {
+                classIds = typeof req.body.class === "string" ? JSON.parse(req.body.class) : req.body.class;
+            } catch {
+                classIds = Array.isArray(req.body.class) ? req.body.class : [req.body.class];
+            }
+        }
+
+        const newQuiz = new Quiz({
+            title: rawTitle,
+            description: req.body?.description || "Imported from Word document",
+            class: Array.isArray(classIds) ? classIds : [],
+            questions,
+            quizType: req.body?.quizType || "live",
+            duration: Number(req.body?.duration) || 30,
+            isPublished: false, // Always saved as draft
+            isPublic: req.body?.isPublic === "true" || req.body?.isPublic === true,
+        });
+
+        const savedQuiz = await newQuiz.save();
+        res.status(201).json({ success: true, data: savedQuiz });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

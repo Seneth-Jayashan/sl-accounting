@@ -141,6 +141,16 @@ const QuizService = {
     return response.data;
   },
 
+  importFromWord: async (file: File, title?: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (title) formData.append("title", title);
+    const response = await api.post<{ success: boolean; data: Quiz }>(`${QUIZ_BASE}/import-word`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return response.data;
+  },
+
   getQuizById: async (id: string) => {
     const response = await api.get<{ success: boolean; data: Quiz }>(`${QUIZ_BASE}/${id}`);
     return response.data;

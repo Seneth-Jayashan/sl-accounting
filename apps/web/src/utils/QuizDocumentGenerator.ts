@@ -56,7 +56,7 @@ export const QuizDocumentGenerator = {
       if (q.questionType === "mcq" || q.questionType === "multi-select" || q.questionType === "true-false") {
         html += `<div style="margin-left: 25px;">`;
         q.options.forEach((opt, optIndex) => {
-          const letter = String.fromCharCode(65 + optIndex);
+          const letter = String(optIndex + 1);
           html += `
             <div style="margin-bottom: 8px;">
               ( &nbsp;&nbsp; ) &nbsp; <strong>${letter}.</strong> ${stripHtml(opt.optionText)}
@@ -154,7 +154,7 @@ export const QuizDocumentGenerator = {
 
       if (q.questionType === "mcq" || q.questionType === "multi-select" || q.questionType === "true-false") {
         q.options.forEach((opt, optIndex) => {
-          const letter = String.fromCharCode(65 + optIndex);
+          const letter = String(optIndex + 1);
           children.push(
             new Paragraph({
               text: `(    )   ${letter}. ${stripHtml(opt.optionText)}`,
@@ -188,6 +188,49 @@ export const QuizDocumentGenerator = {
     const a = document.createElement("a");
     a.href = url;
     a.download = `${quiz.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_paper.docx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  },
+
+  // ==========================================
+  // 3. DOWNLOAD WORD UPLOAD TEMPLATE
+  // ==========================================
+  downloadWordTemplate: async () => {
+    const lines = [
+      "Q1. What is the basic accounting equation?",
+      "1. Assets = Liabilities - Equity",
+      "2. Assets = Liabilities + Equity",
+      "3. Assets + Liabilities = Equity",
+      "4. Equity = Assets + Liabilities",
+      "Answer: 2",
+      "",
+      "Q2. Which of the following is a current asset?",
+      "1. Land",
+      "2. Building",
+      "3. Cash in Hand *",
+      "4. Machinery",
+      "",
+      "Q3. Double entry bookkeeping means every transaction affects at least:",
+      "1. One account",
+      "2. Two accounts",
+      "3. Three accounts",
+      "4. Four accounts",
+      "Answer: 2",
+    ];
+
+    const doc = new Document({
+      sections: [{
+        children: lines.map((line) => new Paragraph({ text: line })),
+      }],
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "quiz_upload_template.docx";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

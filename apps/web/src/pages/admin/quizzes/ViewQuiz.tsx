@@ -394,7 +394,7 @@ const ViewQuiz: React.FC = () => {
               {/* Options */}
               <div className="space-y-2.5">
                 {q.options.map((opt, optIndex) => {
-                  const letter = String.fromCharCode(65 + optIndex);
+                  const letter = String(optIndex + 1);
                   return (
                     <div
                       key={opt._id || optIndex}

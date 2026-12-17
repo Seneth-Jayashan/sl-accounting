@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -75,6 +75,7 @@ const getQuizTypeBadge = (type: string) => {
 // --- Main Component ---
 
 const Quizzes: React.FC = () => {
+  const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -219,6 +220,40 @@ const Quizzes: React.FC = () => {
               className={`w-4 h-4 ${loading ? "animate-spin text-brand-cerulean" : ""}`}
             />
           </button>
+
+          <button
+            type="button"
+            onClick={() => QuizDocumentGenerator.downloadWordTemplate()}
+            className="inline-flex items-center gap-2 bg-white border border-gray-200 hover:border-brand-cerulean text-brand-prussian px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-all"
+            title="Download Word Template (.docx)"
+          >
+            <FileDown className="w-4 h-4 text-brand-cerulean" />
+            <span>Template</span>
+          </button>
+
+          <label className="inline-flex items-center gap-2 bg-white border border-gray-200 hover:border-brand-cerulean text-brand-prussian px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm cursor-pointer transition-all">
+            <FileText className="w-4 h-4 text-brand-cerulean" />
+            <span>Import Word (.docx)</span>
+            <input
+              type="file"
+              accept=".docx"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                  const res = await QuizService.importFromWord(file);
+                  if (res?.data?._id) {
+                    navigate(`/admin/quizzes/edit/${res.data._id}`);
+                  }
+                } catch (err: any) {
+                  alert(err?.response?.data?.message || "Failed to import Word file");
+                } finally {
+                  e.target.value = "";
+                }
+              }}
+            />
+          </label>
 
           <Link
             to="/admin/quizzes/create"
