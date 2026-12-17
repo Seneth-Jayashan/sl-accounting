@@ -74,10 +74,23 @@ export default function StudentLessonPacks() {
       try {
         const data = await LessonPackService.getAll();
         const userBatchId =
-          user?.role === "student" && user.batch ? user.batch : null;
+          user?.role === "student" && user.batch
+            ? typeof user.batch === "string"
+              ? user.batch
+              : (user.batch as any)._id
+            : null;
         const batchPacks = userBatchId
-          ? data.filter((pack) => pack.batch === userBatchId)
-          : [];
+          ? data.filter((pack: any) => {
+              const packBatch = typeof pack.batch === "string" ? pack.batch : pack.batch?._id;
+              const hasBatches = Array.isArray(pack.batches) && pack.batches.length > 0;
+              const inSingleBatch = packBatch === userBatchId;
+              const inMultiBatches =
+                hasBatches &&
+                pack.batches.some((b: any) => (typeof b === "string" ? b : b?._id) === userBatchId);
+              const noBatchAssigned = !packBatch && !hasBatches;
+              return inSingleBatch || inMultiBatches || noBatchAssigned || pack.hasAccess;
+            })
+          : data;
         const enrichedPacks = batchPacks.map((pack) => ({
           ...pack,
           hasAccess: pack.hasAccess || pack.price === 0,
