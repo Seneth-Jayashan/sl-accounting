@@ -108,9 +108,29 @@ private fun StudentDesktopShell(apiClient: DesktopApiClient, onLoggedOut: () -> 
                     val arr = runCatching { apiClient.json.parseToJsonElement(raw).jsonObject["data"]?.jsonArray }.getOrNull() ?: JsonArray(emptyList())
                     itemsList = arr.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
                 }
-                StudentNav.QUIZZES -> apiClient.getJson("/quizzes/public").onSuccess { raw ->
-                    val arr = runCatching { apiClient.json.parseToJsonElement(raw).jsonObject["data"]?.jsonArray }.getOrNull() ?: JsonArray(emptyList())
-                    itemsList = arr.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
+                StudentNav.QUIZZES -> {
+                    val map = linkedMapOf<String, JsonObject>()
+                    apiClient.getJson("/quizzes/public").onSuccess { raw ->
+                        val arr = runCatching { apiClient.json.parseToJsonElement(raw).jsonObject["data"]?.jsonArray }.getOrNull() ?: JsonArray(emptyList())
+                        arr.forEach { el ->
+                            val o = runCatching { el.jsonObject }.getOrNull() ?: return@forEach
+                            o["_id"]?.jsonPrimitive?.contentOrNull?.let { map[it] = o }
+                        }
+                    }
+                    apiClient.getJson("/enrollments/my-enrollments").onSuccess { raw ->
+                        val enrs = runCatching { apiClient.json.parseToJsonElement(raw).jsonArray }.getOrElse { JsonArray(emptyList()) }
+                        enrs.mapNotNull { runCatching { it.jsonObject["class"]?.jsonObject?.get("_id")?.jsonPrimitive?.contentOrNull }.getOrNull() }
+                            .distinct().forEach { cid ->
+                                apiClient.getJson("/quizzes/class/$cid").onSuccess { qRaw ->
+                                    val qArr = runCatching { apiClient.json.parseToJsonElement(qRaw).jsonObject["data"]?.jsonArray }.getOrNull() ?: JsonArray(emptyList())
+                                    qArr.forEach { el ->
+                                        val o = runCatching { el.jsonObject }.getOrNull() ?: return@forEach
+                                        o["_id"]?.jsonPrimitive?.contentOrNull?.let { if (!map.containsKey(it)) map[it] = o }
+                                    }
+                                }
+                            }
+                    }
+                    itemsList = map.values.toList()
                 }
                 StudentNav.ESSAYS -> apiClient.getJson("/paper-submissions/student").onSuccess { raw ->
                     val arr = runCatching {
@@ -379,9 +399,15 @@ private fun StudentDesktopShell(apiClient: DesktopApiClient, onLoggedOut: () -> 
                                             Text(q["title"]?.jsonPrimitive?.contentOrNull ?: "Public Exam", fontWeight = FontWeight.SemiBold)
                                             Button(onClick = {
                                                 scope.launch {
+                                                    val fullQ = apiClient.getJson("/quizzes/$qid").getOrNull()?.let { r ->
+                                                        runCatching {
+                                                            val el = apiClient.json.parseToJsonElement(r).jsonObject
+                                                            el["data"]?.jsonObject ?: el
+                                                        }.getOrNull()
+                                                    } ?: q
                                                     apiClient.postJson("/submissions/start", """{"quizId":"$qid"}""").onSuccess { raw ->
                                                         val sid = runCatching { apiClient.json.parseToJsonElement(raw).jsonObject["submissionId"]?.jsonPrimitive?.contentOrNull }.getOrNull()
-                                                        if (!sid.isNullOrBlank()) activeQuiz = sid to q
+                                                        if (!sid.isNullOrBlank()) activeQuiz = sid to fullQ
                                                     }
                                                 }
                                             }) { Text("Start") }

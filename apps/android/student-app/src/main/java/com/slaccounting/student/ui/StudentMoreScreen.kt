@@ -20,9 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.slaccounting.shared.network.ApiClient
-import com.slaccounting.shared.theme.CeruleanBlue
-import com.slaccounting.shared.theme.EmeraldSuccess
-import com.slaccounting.shared.theme.PrussianBlue
+import com.slaccounting.shared.theme.*
+import com.slaccounting.shared.ui.*
 import com.slaccounting.student.BuildConfig
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
@@ -340,7 +339,7 @@ fun StudentMoreScreen(apiClient: ApiClient) {
         }
 
         if (!feedback.isNullOrBlank()) {
-            Text(feedback!!, color = EmeraldSuccess, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            FeedbackBanner(message = feedback!!, isError = false)
         }
 
         when (subTab) {

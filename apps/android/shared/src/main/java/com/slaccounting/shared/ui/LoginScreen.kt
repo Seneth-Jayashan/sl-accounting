@@ -2,16 +2,20 @@ package com.slaccounting.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -20,7 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slaccounting.shared.network.ApiClient
 import com.slaccounting.shared.theme.CeruleanBlue
+import com.slaccounting.shared.theme.JasmineGold
 import com.slaccounting.shared.theme.PrussianBlue
+import com.slaccounting.shared.theme.PrussianLight
+import com.slaccounting.shared.theme.SurfaceBg
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
@@ -146,105 +153,120 @@ fun LoginScreen(
         )
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PrussianBlue)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .background(SurfaceBg)
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+        // Modern Gradient Brand Header
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(PrussianBlue, PrussianLight, CeruleanBlue)))
+                .padding(top = 56.dp, bottom = 44.dp, start = 24.dp, end = 24.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(appTitle, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = PrussianBlue)
-                Text(subtitle, fontSize = 13.sp, color = Color(0xFF64748B))
-
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email Address") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password") },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null
-                            )
-                        }
-                    },
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (!infoMessage.isNullOrBlank()) {
-                    Text(
-                        text = infoMessage!!,
-                        color = CeruleanBlue,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        isLoading = true
-                        errorMessage = null
-                        scope.launch {
-                            val res = apiClient.login(email, password)
-                            isLoading = false
-                            res.onSuccess { auth ->
-                                val role = auth.user?.role?.lowercase().orEmpty()
-                                if (role !in allowedRoles) {
-                                    apiClient.logout()
-                                    errorMessage = "Access denied: This account ($role) cannot use $appTitle."
-                                } else {
-                                    onLoginSuccess()
-                                }
-                            }.onFailure { err ->
-                                errorMessage = err.message ?: "Authentication failed"
-                            }
-                        }
-                    },
-                    enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(0.14f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Text("Sign In", fontWeight = FontWeight.Bold)
-                    }
+                    Icon(Icons.Default.School, contentDescription = null, tint = JasmineGold, modifier = Modifier.size(28.dp))
                 }
+                Text(appTitle, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.82f))
+            }
+        }
 
-                if (allowRegisterAndForgot) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { showForgotDialog = true }) { Text("Forgot Password?") }
-                        TextButton(onClick = { showRegisterDialog = true }) { Text("Register Student") }
+        // Overlapping Form Card
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = (-22).dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            ModernCard {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Welcome Back", style = MaterialTheme.typography.titleLarge, color = PrussianBlue)
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email Address") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Password") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
+                        },
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (!infoMessage.isNullOrBlank()) {
+                        FeedbackBanner(message = infoMessage!!, isError = false)
+                    }
+
+                    if (!errorMessage.isNullOrBlank()) {
+                        FeedbackBanner(message = errorMessage!!, isError = true)
+                    }
+
+                    Button(
+                        onClick = {
+                            isLoading = true
+                            errorMessage = null
+                            scope.launch {
+                                val res = apiClient.login(email, password)
+                                isLoading = false
+                                res.onSuccess { auth ->
+                                    val role = auth.user?.role?.lowercase().orEmpty()
+                                    if (role !in allowedRoles) {
+                                        apiClient.logout()
+                                        errorMessage = "Access denied: This account ($role) cannot use $appTitle."
+                                    } else {
+                                        onLoginSuccess()
+                                    }
+                                }.onFailure { err ->
+                                    errorMessage = err.message ?: "Authentication failed"
+                                }
+                            }
+                        },
+                        enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
+                        } else {
+                            Text("Sign In", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                    }
+
+                    if (allowRegisterAndForgot) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = { showForgotDialog = true }) { Text("Forgot Password?") }
+                            TextButton(onClick = { showRegisterDialog = true }) { Text("Create Account", fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
             }

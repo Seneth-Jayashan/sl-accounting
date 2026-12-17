@@ -2,28 +2,26 @@ package com.slaccounting.student.ui
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.slaccounting.shared.network.ApiClient
-import com.slaccounting.shared.theme.CeruleanBlue
-import com.slaccounting.shared.theme.EmeraldSuccess
-import com.slaccounting.shared.theme.PrussianBlue
+import com.slaccounting.shared.theme.*
+import com.slaccounting.shared.ui.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
@@ -34,6 +32,8 @@ fun StudentLessonPacksScreen(apiClient: ApiClient) {
 
     var packs by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var selectedPack by remember { mutableStateOf<JsonObject?>(null) }
+    var filterMode by remember { mutableStateOf(0) } // 0: All, 1: Unlocked, 2: Locked
+    var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
@@ -54,33 +54,35 @@ fun StudentLessonPacksScreen(apiClient: ApiClient) {
 
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { selectedPack = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = PrussianBlue)
+                IconButton(onClick = { selectedPack = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PrussianBlue) }
+                Text(title, style = MaterialTheme.typography.titleMedium, color = PrussianBlue, modifier = Modifier.weight(1f))
             }
 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text("Videos (${videos.size})", fontWeight = FontWeight.Bold, color = PrussianBlue) }
-                items(videos.toList()) { vidEl ->
-                    val vid = vidEl.jsonObject
-                    val vTitle = vid["title"]?.jsonPrimitive?.contentOrNull ?: "Video"
+                item { Text("Videos (${videos.size})", style = MaterialTheme.typography.titleMedium, color = PrussianBlue) }
+                items(videos.toList().mapIndexed { idx, el -> idx to el.jsonObject }) { (idx, vid) ->
+                    val vTitle = vid["title"]?.jsonPrimitive?.contentOrNull ?: "Lesson ${idx + 1}"
                     val ytId = vid["youtubeId"]?.jsonPrimitive?.contentOrNull
                     val vidId = vid["_id"]?.jsonPrimitive?.contentOrNull ?: ytId.orEmpty()
-                    Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    ModernCard {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(vTitle, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            Column(Modifier.weight(1f)) {
+                                Text("${idx + 1}. $vTitle", fontWeight = FontWeight.SemiBold, color = PrussianBlue)
+                            }
                             if (hasAccess && !ytId.isNullOrBlank()) {
-                                Button(onClick = {
-                                    scope.launch {
-                                        apiClient.postJson("/video-progress", """{"videoId":"$vidId","status":"completed"}""")
-                                    }
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$ytId")))
-                                }) {
+                                Button(
+                                    onClick = {
+                                        scope.launch { apiClient.postJson("/video-progress", """{"videoId":"$vidId","status":"completed"}""") }
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$ytId")))
+                                    },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
                                     Icon(Icons.Default.PlayCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Watch")
                                 }
                             } else {
-                                Icon(Icons.Default.Lock, contentDescription = "Locked", tint = Color.Gray)
+                                StatusPill("LOCKED", SurfaceBg, TextMuted, Icons.Default.Lock)
                             }
                         }
                     }
@@ -89,15 +91,15 @@ fun StudentLessonPacksScreen(apiClient: ApiClient) {
                 if (attachments.isNotEmpty()) {
                     item {
                         Spacer(Modifier.height(6.dp))
-                        Text("Study Materials & Attachments", fontWeight = FontWeight.Bold, color = PrussianBlue)
+                        Text("Study Materials & Attachments", style = MaterialTheme.typography.titleMedium, color = PrussianBlue)
                     }
                     items(attachments.toList()) { attEl ->
                         val att = attEl.jsonObject
                         val name = att["name"]?.jsonPrimitive?.contentOrNull ?: "Document"
                         val fileUrl = att["fileUrl"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                        Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        ModernCard {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(name, modifier = Modifier.weight(1f))
+                                Text(name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium, color = PrussianBlue)
                                 if (hasAccess && fileUrl.isNotBlank()) {
                                     TextButton(onClick = {
                                         val fullUrl = if (fileUrl.startsWith("http")) fileUrl else "${apiClient.rootBaseUrl.trimEnd('/')}$fileUrl"
@@ -108,7 +110,7 @@ fun StudentLessonPacksScreen(apiClient: ApiClient) {
                                         Text("Download", color = CeruleanBlue)
                                     }
                                 } else {
-                                    Text("Locked", color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+                                    StatusPill("LOCKED", SurfaceBg, TextMuted, Icons.Default.Lock)
                                 }
                             }
                         }
@@ -119,31 +121,82 @@ fun StudentLessonPacksScreen(apiClient: ApiClient) {
         return
     }
 
+    val filtered = packs.filter { p ->
+        val price = p["price"]?.jsonPrimitive?.intOrNull ?: 0
+        val unlocked = p["hasAccess"]?.jsonPrimitive?.booleanOrNull == true || price == 0
+        val matchesTab = when (filterMode) {
+            1 -> unlocked
+            2 -> !unlocked
+            else -> true
+        }
+        val title = p["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        matchesTab && (search.isBlank() || title.contains(search.trim(), ignoreCase = true))
+    }
+
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Lesson Packs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = PrussianBlue)
+        ModernHeroBanner(
+            badge = "Revision Archives",
+            title = "Lesson Packs",
+            subtitle = "${packs.size} total packs • Video bundles & downloadable PDF/Word notes"
+        )
+
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = { Text("Search lesson packs...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = filterMode == 0, onClick = { filterMode = 0 }, label = { Text("All (${packs.size})") })
+            FilterChip(selected = filterMode == 1, onClick = { filterMode = 1 }, label = { Text("Unlocked") })
+            FilterChip(selected = filterMode == 2, onClick = { filterMode = 2 }, label = { Text("Locked") })
+        }
+
         if (loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (filtered.isEmpty()) {
+            EmptyStateView(Icons.Default.VideoLibrary, "No Lesson Packs", "Try adjusting your search or filter.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(packs) { pack ->
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(filtered) { pack ->
                     val title = pack["title"]?.jsonPrimitive?.contentOrNull ?: "Lesson Pack"
                     val price = pack["price"]?.jsonPrimitive?.intOrNull ?: 0
                     val hasAccess = pack["hasAccess"]?.jsonPrimitive?.booleanOrNull == true || price == 0
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { selectedPack = pack }
-                    ) {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(title, fontWeight = FontWeight.Bold, color = PrussianBlue)
-                                Text(if (price == 0) "Free" else "LKR $price", style = MaterialTheme.typography.bodySmall)
+                    val cover = pack["coverImage"]?.jsonPrimitive?.contentOrNull
+                    val firstYt = pack["videos"]?.jsonArray?.firstOrNull()?.jsonObject?.get("youtubeId")?.jsonPrimitive?.contentOrNull
+                    val thumbUrl = when {
+                        !cover.isNullOrBlank() -> if (cover.startsWith("http")) cover else "${apiClient.rootBaseUrl.trimEnd('/')}/${cover.trimStart('/')}"
+                        !firstYt.isNullOrBlank() -> "https://img.youtube.com/vi/$firstYt/hqdefault.jpg"
+                        else -> null
+                    }
+                    val vidCount = pack["videos"]?.jsonArray?.size ?: 0
+                    val attCount = pack["attachments"]?.jsonArray?.size ?: 0
+
+                    ModernCard(onClick = { selectedPack = pack }) {
+                        if (thumbUrl != null) {
+                            Box(modifier = Modifier.fillMaxWidth().height(150.dp)) {
+                                AsyncImage(
+                                    model = thumbUrl,
+                                    contentDescription = title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Box(modifier = Modifier.padding(10.dp).align(Alignment.TopEnd)) {
+                                    StatusPill(
+                                        text = if (hasAccess) "UNLOCKED" else "LKR $price",
+                                        bgColor = if (hasAccess) EmeraldSuccess else PrussianBlue,
+                                        textColor = Color.White
+                                    )
+                                }
                             }
-                            Text(
-                                if (hasAccess) "UNLOCKED" else "LOCKED",
-                                color = if (hasAccess) EmeraldSuccess else Color.Gray,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
+                        }
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(title, style = MaterialTheme.typography.titleMedium, color = PrussianBlue)
+                            Text("$vidCount Videos • $attCount Study Files", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         }
                     }
                 }
@@ -151,4 +204,3 @@ fun StudentLessonPacksScreen(apiClient: ApiClient) {
         }
     }
 }
-

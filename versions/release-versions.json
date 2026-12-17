@@ -1,27 +1,26 @@
 {
   "student": {
-    "versionCode": 100,
-    "versionName": "1.0.0",
-    "forceUpdate": false,
-    "releaseNotes": "Initial native Student Android release."
+    "versionCode": 101,
+    "versionName": "1.1.0",
+    "forceUpdate": true,
+    "releaseNotes": "Modern Mobile UI/UX redesign, cover thumbnails, fixed Quiz & Public Exam flow, and step-by-step quiz taker."
   },
   "admin": {
-    "versionCode": 100,
-    "versionName": "1.0.0",
+    "versionCode": 101,
+    "versionName": "1.1.0",
     "forceUpdate": false,
-    "releaseNotes": "Initial native Admin Android release."
+    "releaseNotes": "Updated Admin UI components and R8 optimizations."
   },
   "student-desktop": {
-    "versionCode": 100,
-    "versionName": "1.0.0",
+    "versionCode": 101,
+    "versionName": "1.1.0",
     "forceUpdate": false,
-    "releaseNotes": "Initial native Student Desktop release (Windows, macOS, Linux)."
+    "releaseNotes": "Fixed class & public quiz fetching and added Knowledge Base access."
   },
   "admin-desktop": {
-    "versionCode": 100,
-    "versionName": "1.0.0",
+    "versionCode": 101,
+    "versionName": "1.1.0",
     "forceUpdate": false,
-    "releaseNotes": "Initial native Admin Desktop release (Windows, macOS, Linux)."
+    "releaseNotes": "Added essay grading, ticket chat replies, and batch/announcement creation."
   }
 }
-
