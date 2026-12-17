@@ -1,26 +1,26 @@
 {
   "student": {
-    "versionCode": 102,
-    "versionName": "1.2.0",
+    "versionCode": 103,
+    "versionName": "1.2.1",
     "forceUpdate": true,
-    "releaseNotes": "Polished Student Hub with search across Payments, Essays, Tutes, Tickets & Knowledge Base, visual Month/Enrollment selectors, and shared Community Voice/File Chat."
+    "releaseNotes": "Added new official SL Accounting white-background app launcher icon and UI polish."
   },
   "admin": {
-    "versionCode": 102,
-    "versionName": "1.2.0",
+    "versionCode": 103,
+    "versionName": "1.2.1",
     "forceUpdate": true,
-    "releaseNotes": "Complete modern Admin Mobile overhaul: KPI Dashboard, Search & Filter chips across all screens, Users Directory CRUD/Lock/Unlock, visual Month Access grants, Class Promo Video & Community Voice Chat, Lesson Pack multi-batch & PDF/Word upload, Public Exam toggles & Analytics."
+    "releaseNotes": "Added new official SL Accounting white-background app launcher icon and modern admin UI."
   },
   "student-desktop": {
-    "versionCode": 102,
-    "versionName": "1.2.0",
+    "versionCode": 103,
+    "versionName": "1.2.1",
     "forceUpdate": true,
-    "releaseNotes": "Complete modern Student Desktop redesign: split-screen Login, sidebar navigation, Hero KPIs, Search bars & Filter chips, cover/YouTube thumbnails, Recording watch ticks, Lesson Pack PDF/Word downloads, step-by-step Quiz Taker, Voice Chat, Slips, Essays, Tickets, Tutes & Knowledge Base."
+    "releaseNotes": "Added new official SL Accounting white-background desktop & installer icons across Windows, macOS, and Linux."
   },
   "admin-desktop": {
-    "versionCode": 102,
-    "versionName": "1.2.0",
+    "versionCode": 103,
+    "versionName": "1.2.1",
     "forceUpdate": true,
-    "releaseNotes": "Complete modern Admin Desktop overhaul: KPI Command Dashboard, Search & Filter chips, Enrollments + Month grants/revokes, Users CRUD/Lock/Unlock, Classes + Promo Video + Community Voice Chat, multi-batch Lesson Packs + PDF/Word attachments, Quiz Word import + Public toggles + Analytics, Essays, Slips, Tutes, Tickets & Batches."
+    "releaseNotes": "Added new official SL Accounting white-background desktop & installer icons across Windows, macOS, and Linux."
   }
 }

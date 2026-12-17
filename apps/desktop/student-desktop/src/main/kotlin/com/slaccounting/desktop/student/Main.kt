@@ -62,6 +62,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "SL Accounting — Student Portal (v${BuildInfo.VERSION_NAME})",
+        icon = rememberAppWindowIcon(),
         state = rememberWindowState(width = 1340.dp, height = 860.dp)
     ) {
         DesktopTheme {

@@ -23,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -410,6 +412,17 @@ fun DesktopEmptyState(
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrussianBlue)
             Text(subtitle, fontSize = 13.sp, color = TextMuted)
         }
+    }
+}
+
+@Composable
+fun rememberAppWindowIcon(): Painter? {
+    return remember {
+        runCatching {
+            val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("app-icon.png") ?: return@runCatching null
+            val bytes = stream.use { it.readBytes() }
+            BitmapPainter(SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap())
+        }.getOrNull()
     }
 }
 

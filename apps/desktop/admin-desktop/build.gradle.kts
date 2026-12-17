@@ -54,12 +54,15 @@ compose.desktop {
             windows {
                 menuGroup = "SL Accounting Admin"
                 upgradeUuid = "3c2c0e60-2a6e-4d58-8b2f-200000000002"
+                iconFile.set(rootProject.file("icons/app-icon.ico"))
             }
             macOS {
                 bundleID = "com.slaccounting.desktop.admin"
+                iconFile.set(rootProject.file("icons/app-icon.icns"))
             }
             linux {
                 packageName = "sl-accounting-admin"
+                iconFile.set(rootProject.file("icons/app-icon.png"))
             }
         }
     }
