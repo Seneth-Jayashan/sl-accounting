@@ -1,0 +1,228 @@
+package com.slaccounting.desktop.shared.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.slaccounting.desktop.shared.network.DesktopApiClient
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
+
+val PrussianBlue = Color(0xFF0B2540)
+
+@Composable
+fun DesktopLoginScreen(
+    appTitle: String,
+    subtitle: String,
+    allowedRoles: Set<String>,
+    apiClient: DesktopApiClient,
+    allowRegisterAndForgot: Boolean = "student" in allowedRoles,
+    onLoginSuccess: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
+
+    var showRegisterDialog by remember { mutableStateOf(false) }
+    var showForgotDialog by remember { mutableStateOf(false) }
+
+    if (showRegisterDialog) {
+        var firstName by remember { mutableStateOf("") }
+        var lastName by remember { mutableStateOf("") }
+        var regEmail by remember { mutableStateOf("") }
+        var phone by remember { mutableStateOf("") }
+        var regPass by remember { mutableStateOf("") }
+        var batches by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+        var selectedBatchId by remember { mutableStateOf("") }
+
+        LaunchedEffect(Unit) {
+            apiClient.getJson("/batches/public").onSuccess { raw ->
+                val arr = runCatching {
+                    val el = apiClient.json.parseToJsonElement(raw)
+                    if (el is JsonArray) el else el.jsonObject["batches"]?.jsonArray ?: el.jsonObject["data"]?.jsonArray ?: JsonArray(emptyList())
+                }.getOrElse { JsonArray(emptyList()) }
+                val parsed = arr.mapNotNull {
+                    val obj = runCatching { it.jsonObject }.getOrNull() ?: return@mapNotNull null
+                    val id = obj["_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Batch"
+                    id to name
+                }
+                batches = parsed
+                if (selectedBatchId.isBlank() && parsed.isNotEmpty()) selectedBatchId = parsed.first().first
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { showRegisterDialog = false },
+            title = { Text("Create Student Account", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = firstName, onValueChange = { firstName = it }, label = { Text("First Name") }, singleLine = true)
+                    OutlinedTextField(value = lastName, onValueChange = { lastName = it }, label = { Text("Last Name") }, singleLine = true)
+                    OutlinedTextField(value = regEmail, onValueChange = { regEmail = it }, label = { Text("Gmail Address") }, singleLine = true)
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Mobile (07XXXXXXXX)") }, singleLine = true)
+                    OutlinedTextField(value = regPass, onValueChange = { regPass = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    if (batches.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            batches.take(4).forEach { (id, name) ->
+                                FilterChip(selected = selectedBatchId == id, onClick = { selectedBatchId = id }, label = { Text(name) })
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = firstName.isNotBlank() && lastName.isNotBlank() && regEmail.isNotBlank() && phone.isNotBlank() && regPass.isNotBlank() && selectedBatchId.isNotBlank(),
+                    onClick = {
+                        showRegisterDialog = false
+                        scope.launch {
+                            val body = buildJsonObject {
+                                put("firstName", firstName.trim())
+                                put("lastName", lastName.trim())
+                                put("email", regEmail.trim())
+                                put("phoneNumber", phone.trim())
+                                put("password", regPass)
+                                put("batch", selectedBatchId)
+                            }.toString()
+                            apiClient.postJson("/auth/register", body).onSuccess {
+                                infoMessage = "Registered! Check your email and sign in."
+                                errorMessage = null
+                            }.onFailure { err -> errorMessage = err.message ?: "Registration failed" }
+                        }
+                    }
+                ) { Text("Register") }
+            },
+            dismissButton = { TextButton(onClick = { showRegisterDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showForgotDialog) {
+        var resetEmail by remember { mutableStateOf(email) }
+        AlertDialog(
+            onDismissRequest = { showForgotDialog = false },
+            title = { Text("Reset Password", fontWeight = FontWeight.Bold) },
+            text = { OutlinedTextField(value = resetEmail, onValueChange = { resetEmail = it }, label = { Text("Registered Email") }, singleLine = true) },
+            confirmButton = {
+                Button(
+                    enabled = resetEmail.isNotBlank(),
+                    onClick = {
+                        showForgotDialog = false
+                        scope.launch {
+                            val body = buildJsonObject { put("email", resetEmail.trim()) }.toString()
+                            apiClient.postJson("/auth/forget-password", body).onSuccess {
+                                infoMessage = "Reset instructions sent to ${resetEmail.trim()}."
+                            }.onFailure { err -> errorMessage = err.message }
+                        }
+                    }
+                ) { Text("Send Reset Link") }
+            },
+            dismissButton = { TextButton(onClick = { showForgotDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(PrussianBlue).padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(modifier = Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(appTitle, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = PrussianBlue)
+                Text(subtitle, fontSize = 13.sp, color = Color(0xFF64748B))
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email Address") },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = null)
+                        }
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (!infoMessage.isNullOrBlank()) {
+                    Text(infoMessage!!, color = Color(0xFF1E6B9E), style = MaterialTheme.typography.bodySmall)
+                }
+
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(errorMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+
+                Button(
+                    onClick = {
+                        isLoading = true
+                        errorMessage = null
+                        scope.launch {
+                            val res = apiClient.login(email, password)
+                            isLoading = false
+                            res.onSuccess { auth ->
+                                val role = auth.user?.role?.lowercase().orEmpty()
+                                if (role !in allowedRoles) {
+                                    apiClient.logout()
+                                    errorMessage = "Access denied: This account ($role) cannot use $appTitle."
+                                } else {
+                                    onLoginSuccess()
+                                }
+                            }.onFailure { err ->
+                                errorMessage = err.message ?: "Authentication failed"
+                            }
+                        }
+                    },
+                    enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    } else {
+                        Text("Sign In", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (allowRegisterAndForgot) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { showForgotDialog = true }) { Text("Forgot Password?") }
+                        TextButton(onClick = { showRegisterDialog = true }) { Text("Register Student") }
+                    }
+                }
+            }
+        }
+    }
+}
+
