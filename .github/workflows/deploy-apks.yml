@@ -41,7 +41,20 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/android/release.keystore
+          node -e '
+            const fs = require("fs");
+            const b64 = (process.env.ANDROID_KEYSTORE_BASE64 || "").replace(/\s+/g, "");
+            if (!b64) {
+              console.error("ANDROID_KEYSTORE_BASE64 secret is empty.");
+              process.exit(1);
+            }
+            const buf = Buffer.from(b64, "base64");
+            if (buf.length < 100) {
+              console.error("Decoded keystore is too small or invalid base64.");
+              process.exit(1);
+            }
+            fs.writeFileSync("apps/android/release.keystore", buf);
+          '
 
       - name: Read Version Metadata
         id: versions
