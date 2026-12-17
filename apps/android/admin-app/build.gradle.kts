@@ -1,0 +1,69 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val adminVersionCode = (System.getenv("ADMIN_VERSION_CODE")?.toIntOrNull()) ?: 100
+val adminVersionName = System.getenv("ADMIN_VERSION_NAME") ?: "1.0.0"
+val apiBaseUrl = System.getenv("SLA_API_BASE_URL") ?: "https://kalumwaduge.com/api/v1/"
+val rootUrl = System.getenv("SLA_ROOT_URL") ?: "https://kalumwaduge.com/"
+
+android {
+    namespace = "com.slaccounting.admin"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.slaccounting.admin"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = adminVersionCode
+        versionName = adminVersionName
+
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "ROOT_URL", "\"$rootUrl\"")
+        buildConfigField("String", "APP_KEY", "\"admin\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksFile = rootProject.file("release.keystore")
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            val ksFile = rootProject.file("release.keystore")
+            if (ksFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(project(":shared"))
+    implementation("androidx.activity:activity-compose:1.10.0")
+}
+
