@@ -1,6 +1,6 @@
 {
   "name": "sl-accounting-api",
-  "version": "1.4.0",
+  "version": "1.2.1",
   "main": "App.js",
   "type": "module",
   "scripts": {
